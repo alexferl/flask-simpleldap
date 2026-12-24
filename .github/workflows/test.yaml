@@ -81,3 +81,37 @@ jobs:
 
       - name: Audit dependencies
         run: uv audit
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install apt dependencies
+        run: |
+          set -ex
+          sudo apt update
+          sudo apt install -y libldap2-dev libsasl2-dev
+
+      - name: Fetch Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: '3.15'
+
+      - name: Install the project
+        run: uv sync --frozen --all-extras --dev
+
+      - name: Start OpenLDAP
+        run: |
+          LDAP_TEST_ADMIN_PASSWORD="$(openssl rand -hex 16)"
+          echo "LDAP_TEST_ADMIN_PASSWORD=$LDAP_TEST_ADMIN_PASSWORD" >> "$GITHUB_ENV"
+          export LDAP_TEST_ADMIN_PASSWORD
+          docker compose up -d --wait
+
+      - name: Run integration tests
+        run: LDAP_TEST_SERVER=1 uv run --no-sync python -m unittest tests.test_integration -v
+
+      - name: Stop OpenLDAP
+        if: always()
+        run: docker compose down -v || true

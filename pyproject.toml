@@ -66,6 +66,7 @@ max_supported_python = "3.15"
 [tool.mypy]
 exclude = [ "examples/" ]
 ignore_missing_imports = true
+disallow_untyped_defs = true
 
 [tool.coverage]
 run.source = [ "flask_simpleldap" ]
