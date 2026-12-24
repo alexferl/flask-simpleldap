@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - mypy, expanded ruff rules, coverage configuration, and pre-commit hooks.
 - GitHub Actions workflows for linting, pre-commit, CodeQL, and dependency auditing.
 - Dependabot configuration for uv, GitHub Actions, and pre-commit.
+- A PyPI trusted publishing workflow triggered by version tags.
 
 ### Changed
 

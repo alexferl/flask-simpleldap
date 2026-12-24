@@ -168,3 +168,14 @@ See the other available commands with:
 ```shell
 make help
 ```
+
+## Releasing
+
+Update `VERSION` and `CHANGELOG.md`, commit the changes, then tag and push the release:
+
+```shell
+git tag v3.0.0
+git push origin v3.0.0
+```
+
+The `publish` workflow verifies that the tag matches `VERSION`, builds the package, and uploads it to PyPI using trusted publishing. Configure a trusted publisher on PyPI for this repository, workflow `publish.yaml`, and environment `pypi` before the first release.

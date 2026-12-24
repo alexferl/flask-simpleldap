@@ -1,5 +1,6 @@
 import re
 from collections.abc import Callable
+from contextlib import suppress
 from functools import wraps
 from typing import Any, ParamSpec
 
@@ -186,8 +187,8 @@ class LDAP:
 
         if user_dn is None or not isinstance(user_dn, (str, bytes)):
             return None
+        conn = self.initialize
         try:
-            conn = self.initialize
             _user_dn = self._to_str(user_dn)
             conn.simple_bind_s(_user_dn, password)
             return True
@@ -195,6 +196,9 @@ class LDAP:
             if raise_on_exception:
                 raise
             return None
+        finally:
+            with suppress(ldap.LDAPError):
+                conn.unbind_s()
 
     def get_users(self, fields: list[str] | None = None, dn_only: bool = False) -> list[Any]:
         """Returns a ``list`` with the users in base dn
@@ -310,30 +314,26 @@ class LDAP:
         :param str user: User we want groups for.
         """
 
+        fields: list[str]
+        if current_app.config["LDAP_OPENLDAP"]:
+            user_dn = self.get_object_details(user, dn_only=True)
+            if user_dn is None or not isinstance(user_dn, (str, bytes)):
+                return None
+            query_filter = ldap_filter.filter_format(
+                current_app.config["LDAP_GROUP_MEMBER_FILTER"],
+                (user_dn,),
+            )
+            fields = [str(current_app.config["LDAP_GROUP_MEMBER_FILTER_FIELD"])]
+        else:
+            query_filter = ldap_filter.filter_format(
+                current_app.config["LDAP_USER_OBJECT_FILTER"],
+                (user,),
+            )
+            fields = [current_app.config["LDAP_USER_GROUPS_FIELD"]]
+
         conn = self.bind
         try:
-            if current_app.config["LDAP_OPENLDAP"]:
-                user_dn = self.get_object_details(user, dn_only=True)
-                if user_dn is None or not isinstance(user_dn, (str, bytes)):
-                    return None
-                fields = [str(current_app.config["LDAP_GROUP_MEMBER_FILTER_FIELD"])]
-                records = conn.search_s(
-                    current_app.config["LDAP_BASE_DN"],
-                    ldap.SCOPE_SUBTREE,
-                    ldap_filter.filter_format(
-                        current_app.config["LDAP_GROUP_MEMBER_FILTER"],
-                        (user_dn,),
-                    ),
-                    fields,
-                )
-            else:
-                records = conn.search_s(
-                    current_app.config["LDAP_BASE_DN"],
-                    ldap.SCOPE_SUBTREE,
-                    ldap_filter.filter_format(current_app.config["LDAP_USER_OBJECT_FILTER"], (user,)),
-                    [current_app.config["LDAP_USER_GROUPS_FIELD"]],
-                )
-
+            records = conn.search_s(current_app.config["LDAP_BASE_DN"], ldap.SCOPE_SUBTREE, query_filter, fields)
             conn.unbind_s()
             if records:
                 if current_app.config["LDAP_OPENLDAP"]:

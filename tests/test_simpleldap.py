@@ -152,6 +152,7 @@ class TestLDAP(unittest.TestCase):
         ):
             self.assertIs(ldap_instance.bind_user("user", "password"), True)
         conn.simple_bind_s.assert_called_once_with("uid=user,dc=example,dc=org", "password")
+        conn.unbind_s.assert_called_once_with()
 
     def test_bind_user_decodes_bytes_dn(self) -> None:
         ldap_instance = LDAP(make_app())
@@ -162,6 +163,7 @@ class TestLDAP(unittest.TestCase):
         ):
             self.assertIs(ldap_instance.bind_user("user", "password"), True)
         conn.simple_bind_s.assert_called_once_with("uid=user,dc=example,dc=org", "password")
+        conn.unbind_s.assert_called_once_with()
 
     def test_bind_user_returns_none_on_invalid_credentials(self) -> None:
         ldap_instance = LDAP(make_app())
@@ -172,6 +174,7 @@ class TestLDAP(unittest.TestCase):
             patch.object(LDAP, "initialize", new_callable=PropertyMock, return_value=conn),
         ):
             self.assertIsNone(ldap_instance.bind_user("user", "password"))
+        conn.unbind_s.assert_called_once_with()
 
     def test_bind_user_can_raise_on_exception(self) -> None:
         ldap_instance = LDAP(make_app())
@@ -183,6 +186,18 @@ class TestLDAP(unittest.TestCase):
             self.assertRaises(ldap.LDAPError),
         ):
             ldap_instance.bind_user("user", "password", raise_on_exception=True)
+        conn.unbind_s.assert_called_once_with()
+
+    def test_get_user_groups_returns_none_when_user_not_found(self) -> None:
+        app = make_app(LDAP_OPENLDAP=True)
+        ldap_instance = LDAP(app)
+        with (
+            app.app_context(),
+            patch.object(LDAP, "get_object_details", return_value=None),
+            patch.object(LDAP, "bind", new_callable=PropertyMock) as bind,
+        ):
+            self.assertIsNone(ldap_instance.get_user_groups("user"))
+        bind.assert_not_called()
 
     def test_login_required_redirects_missing_user(self) -> None:
         app = make_app()
