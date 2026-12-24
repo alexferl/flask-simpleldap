@@ -1,6 +1,7 @@
-.PHONY: help dev build test cover cover-html fmt pre-commit
+.DEFAULT_GOAL := help
 
-.DEFAULT: help
+.PHONY: help dev build test cover cover-html fmt lint type pre-commit audit
+
 help:
 	@echo "make dev"
 	@echo "	prepare development environment"
@@ -14,10 +15,21 @@ help:
 	@echo "	run tests, coverage and open HTML report"
 	@echo "make fmt"
 	@echo "	run ruff linter and formatter"
+	@echo "make lint"
+	@echo "	run ruff linter and formatter checks"
+	@echo "make type"
+	@echo "	run mypy static type checker"
 	@echo "make pre-commit"
 	@echo "	run pre-commit hooks"
+	@echo "make audit"
+	@echo "	audit dependencies for vulnerabilities"
 
-dev:
+check-uv:
+ifeq (, $(shell which uv))
+	$(error "uv not in $(PATH), uv (https://docs.astral.sh/uv/) is required")
+endif
+
+dev: check-uv
 	uv sync --all-extras --dev
 	uv run pre-commit install
 
@@ -40,5 +52,16 @@ fmt:
 	uv run ruff check --fix
 	uv run ruff format
 
+lint:
+	uv run ruff check
+	uv run ruff format --check
+
+type:
+	uv run mypy .
+
 pre-commit:
 	uv run pre-commit run --all-files
+
+audit:
+	uv lock --check
+	uv audit

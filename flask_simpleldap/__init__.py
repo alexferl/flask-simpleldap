@@ -18,7 +18,7 @@ class LDAPException(RuntimeError):
         return self.message
 
 
-class LDAP(object):
+class LDAP:
     def __init__(self, app=None):
         self.app = app
         if app is not None:
@@ -103,7 +103,7 @@ class LDAP(object):
                 conn.start_tls_s()
             return conn
         except ldap.LDAPError as e:
-            raise LDAPException(self.error(e.args))
+            raise LDAPException(self.error(e.args)) from e
 
     @property
     def bind(self):
@@ -119,7 +119,7 @@ class LDAP(object):
             conn.simple_bind_s(current_app.config["LDAP_USERNAME"], current_app.config["LDAP_PASSWORD"])
             return conn
         except ldap.LDAPError as e:
-            raise LDAPException(self.error(e.args))
+            raise LDAPException(self.error(e.args)) from e
 
     def bind_user(self, username, password, raise_on_exception=False):
         """Attempts to bind a user to the LDAP server using the credentials
@@ -198,7 +198,7 @@ class LDAP(object):
             else:
                 return []
         except ldap.LDAPError as e:
-            raise LDAPException(self.error(e.args))
+            raise LDAPException(self.error(e.args)) from e
 
     def get_object_details(self, user=None, group=None, query_filter=None, dn_only=False):
         """Returns a ``dict`` with the object's (user or group) details.
@@ -239,7 +239,7 @@ class LDAP(object):
                     result[k] = v
                 return result
         except ldap.LDAPError as e:
-            raise LDAPException(self.error(e.args))
+            raise LDAPException(self.error(e.args)) from e
 
     def get_groups(self, fields=None, dn_only=False):
         """Returns a ``list`` with the groups in base dn
@@ -279,7 +279,7 @@ class LDAP(object):
             else:
                 return []
         except ldap.LDAPError as e:
-            raise LDAPException(self.error(e.args))
+            raise LDAPException(self.error(e.args)) from e
 
     def get_user_groups(self, user):
         """Returns a ``list`` with the user's groups or ``None`` if
@@ -324,7 +324,7 @@ class LDAP(object):
                         result = [r.decode("utf-8") for r in result]
                         return result
         except ldap.LDAPError as e:
-            raise LDAPException(self.error(e.args))
+            raise LDAPException(self.error(e.args)) from e
 
     def get_group_members(self, group):
         """Returns a ``list`` with the group's members or ``None`` if
@@ -342,13 +342,12 @@ class LDAP(object):
                 [current_app.config["LDAP_GROUP_MEMBERS_FIELD"]],
             )
             conn.unbind_s()
-            if records:
-                if current_app.config["LDAP_GROUP_MEMBERS_FIELD"] in records[0][1]:
-                    members = records[0][1][current_app.config["LDAP_GROUP_MEMBERS_FIELD"]]
-                    members = [m.decode("utf-8") for m in members]
-                    return members
+            if records and current_app.config["LDAP_GROUP_MEMBERS_FIELD"] in records[0][1]:
+                members = records[0][1][current_app.config["LDAP_GROUP_MEMBERS_FIELD"]]
+                members = [m.decode("utf-8") for m in members]
+                return members
         except ldap.LDAPError as e:
-            raise LDAPException(self.error(e.args))
+            raise LDAPException(self.error(e.args)) from e
 
     @staticmethod
     def error(e):
@@ -454,7 +453,7 @@ class LDAP(object):
                 return make_auth_required_response()
 
             if not self.bind_user(req_username, req_password):
-                current_app.logger.debug("User {0!r} gave wrong password".format(req_username))
+                current_app.logger.debug(f"User {req_username!r} gave wrong password")
                 return make_auth_required_response()
 
             g.ldap_username = req_username

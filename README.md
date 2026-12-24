@@ -1,5 +1,8 @@
 # Flask-SimpleLDAP
-Flask-SimpleLDAP provides LDAP authentication for Flask and is compatible with and tested on Python 3.10+.
+
+[![CI](https://github.com/alexferl/flask-simpleldap/actions/workflows/test.yaml/badge.svg)](https://github.com/alexferl/flask-simpleldap/actions/workflows/test.yaml)
+
+Flask-SimpleLDAP provides LDAP authentication for Flask and is compatible with and tested on Python 3.11+.
 
 ## Quickstart
 First, install Flask-SimpleLDAP:
@@ -9,7 +12,7 @@ pip install flask-simpleldap
 ```
 
 Flask-SimpleLDAP depends, and will install for you, a recent version of Flask
-(2.3.3 or later) and [python-ldap](https://python-ldap.org/).
+(3.0.3 or later) and [python-ldap](https://python-ldap.org/).
 Please consult the [python-ldap installation instructions](https://www.python-ldap.org/en/latest/installing.html) if you get an error during installation.
 
 Next, add an `LDAP` instance to your code and at least the three
@@ -28,10 +31,12 @@ app.config["LDAP_PASSWORD"] = "password"
 
 ldap = LDAP(app)
 
+
 @app.route("/")
 @ldap.basic_auth_required
 def index():
     return f"Welcome, {g.ldap_username}!"
+
 
 if __name__ == "__main__":
     app.run()
@@ -84,10 +89,12 @@ app.config["LDAP_GROUP_MEMBER_FILTER_FIELD"] = "cn"
 
 ldap = LDAP(app)
 
+
 @app.route("/")
 @ldap.basic_auth_required
 def index():
     return f"Welcome, {g.ldap_username}!"
+
 
 if __name__ == "__main__":
     app.run()
@@ -123,3 +130,25 @@ if __name__ == "__main__":
 | `LDAP_GROUP_MEMBERS_FIELD`       | The field to return when searching for a group's members. Default: `"member"`.                                                                            |
 | `LDAP_GROUP_OBJECT_FILTER`       | The filter to use when searching for a group object. Default: `"(&(objectclass=Group)(userPrincipalName=%s))"`.                                           |
 | `LDAP_GROUPS_OBJECT_FILTER`      | The filter to use when searching for groups objects. Default: `"objectclass=Group"`.                                                                      |
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/).
+
+```shell
+git clone https://github.com/alexferl/flask-simpleldap.git
+cd flask-simpleldap
+make dev
+```
+
+Run the test suite with:
+
+```shell
+make test
+```
+
+See the other available commands with:
+
+```shell
+make help
+```

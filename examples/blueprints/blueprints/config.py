@@ -1,7 +1,7 @@
 import ldap
 
 
-class BaseConfig(object):
+class BaseConfig:
     PROJECT = "foo"
     SECRET_KEY = "dev key"
     DEBUG = True
