@@ -1,80 +1,83 @@
-name: Test
+name: test
+
 on:
   push:
     branches:
       - master
+      - main
   pull_request:
-    branches:
-      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  build:
-    runs-on: '${{ matrix.os }}'
+  unit:
     strategy:
+      fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            python-version: '3.10'
-            FLASK: 3.1.2
-          - os: ubuntu-latest
-            python-version: '3.10'
-            FLASK: 3.0.3
-          - os: ubuntu-latest
-            python-version: '3.10'
-            FLASK: 2.3.3
-          - os: ubuntu-latest
-            python-version: '3.11'
-            FLASK: 3.1.2
-          - os: ubuntu-latest
-            python-version: '3.11'
-            FLASK: 3.0.3
-          - os: ubuntu-latest
-            python-version: '3.11'
-            FLASK: 2.3.3
-          - os: ubuntu-latest
-            python-version: '3.12'
-            FLASK: 3.1.2
-          - os: ubuntu-latest
-            python-version: '3.12'
-            FLASK: 3.0.3
-          - os: ubuntu-latest
-            python-version: '3.12'
-            FLASK: 2.3.3
-          - os: ubuntu-latest
-            python-version: '3.13'
-            FLASK: 3.1.2
-          - os: ubuntu-latest
-            python-version: '3.13'
-            FLASK: 3.0.3
-          - os: ubuntu-latest
-            python-version: '3.13'
-            FLASK: 2.3.3
-          - os: ubuntu-latest
-            python-version: '3.14'
-            FLASK: 3.1.2
-          - os: ubuntu-latest
-            python-version: '3.14'
-            FLASK: 3.0.3
-          - os: ubuntu-latest
-            python-version: '3.14'
-            FLASK: 2.3.3
+        python-version:
+          - "3.11"
+          - "3.12"
+          - "3.13"
+          - "3.14"
+          - "3.15"
+        flask:
+          - "3.1.3"
+          - "3.0.3"
+    runs-on: ubuntu-latest
     steps:
       - name: Install apt dependencies
         run: |
           set -ex
           sudo apt update
-          sudo apt install -y ldap-utils slapd enchant-2 libldap2-dev libsasl2-dev apparmor-utils
-      - name: Disable AppArmor
-        run: |
-          sudo systemctl stop apparmor || true
-          sudo find /etc/apparmor.d -name "slapd*" -exec rm {} \; || true
-          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.slapd 2>/dev/null || true
-      - uses: actions/checkout@v6
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
+          sudo apt install -y libldap2-dev libsasl2-dev
+
+      - name: Fetch Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: '${{ matrix.python-version }}'
-      - run: uv sync --all-extras --dev
-      - run: uv pip install Flask==$FLASK
-        env:
-          FLASK: '${{ matrix.FLASK }}'
-      - run: uv run python -m unittest
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install the project
+        run: uv sync --frozen --all-extras --dev
+
+      - name: Install Flask ${{ matrix.flask }}
+        run: uv pip install Flask==${{ matrix.flask }}
+
+      - name: Run Tests
+        run: uv run --no-sync coverage run -m unittest
+
+      - name: Report Coverage
+        run: uv run --no-sync coverage report -m
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install apt dependencies
+        run: |
+          set -ex
+          sudo apt update
+          sudo apt install -y libldap2-dev libsasl2-dev
+
+      - name: Fetch Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: '3.15'
+
+      - name: Install the project
+        run: uv sync --frozen --all-extras --dev
+
+      - name: Check lockfile
+        run: uv lock --check
+
+      - name: Audit dependencies
+        run: uv audit
