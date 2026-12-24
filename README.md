@@ -4,6 +4,8 @@
 
 Flask-SimpleLDAP provides LDAP authentication for Flask and is compatible with and tested on Python 3.11+.
 
+See [CHANGELOG.md](CHANGELOG.md) for release notes.
+
 ## Quickstart
 First, install Flask-SimpleLDAP:
 
@@ -58,6 +60,12 @@ Once you get the basic example working, check out the more complex ones:
 and [blueprints](https://flask.palletsprojects.com/en/3.0.x/blueprints/).
 
 
+## Security
+
+SSL/TLS certificate verification is enabled by default. If your LDAP server uses a private CA, set `LDAP_CERT_PATH` to the CA bundle. Only set `LDAP_REQUIRE_CERT` to `False` for a development server you trust.
+
+`bind_user()` rejects empty usernames and passwords. Many LDAP servers treat an empty password as an anonymous bind, so accepting one could make any username appear valid.
+
 ## OpenLDAP
 Add the `LDAP` instance to your code and depending on your OpenLDAP
 configuration, add the following at least `LDAP_USER_OBJECT_FILTER` and
@@ -104,8 +112,8 @@ if __name__ == "__main__":
 | Setting                          | Description                                                                                                                                               |
 |----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `LDAP_HOST`                      | The host name or IP address of your LDAP server. Default: `"localhost"`.                                                                                  |
-| `LDAP_PORT`                      | The port number of your LDAP server. Default: `389`.                                                                                                      |
-| `LDAP_SCHEMA`                    | The LDAP schema to use between `"ldap"`, `"ldapi"` and `"ldaps"`. Default: `"ldap"`.                                                                      |
+| `LDAP_PORT`                      | The port number of your LDAP server. Default: `389`, or `636` when `LDAP_SCHEMA` is `"ldaps"`.                                                            |
+| `LDAP_SCHEMA`                    | The LDAP schema to use: `"ldap"`, `"ldaps"` or `"ldapi"`. Default: `"ldap"`.                                                                              |
 | `LDAP_SOCKET_PATH`               | If `LDAP_SCHEMA` is set to `"ldapi"`, the path to the Unix socket path. Default: `"/"`.                                                                   |
 | `LDAP_USERNAME`                  | **Required**: The username used to bind.                                                                                                                  |
 | `LDAP_PASSWORD`                  | **Required**: The password used to bind.                                                                                                                  |
@@ -113,23 +121,23 @@ if __name__ == "__main__":
 | `LDAP_LOGIN_VIEW`                | Views decorated with `.login_required()` or`.group_required()` will redirect unauthenticated requests to this view. Default: `"login"`.                   |
 | `LDAP_REALM_NAME`                | Views decorated with `.basic_auth_required()` will use this as the "realm" part of HTTP Basic Authentication when responding to unauthenticated requests. |
 | `LDAP_OPENLDAP`                  | Set to `True` if your server is running OpenLDAP. Default: `False`.                                                                                       |
-| `LDAP_USE_SSL`                   | Set to `True` if your server uses SSL. Default: `False`.                                                                                                  |
+| `LDAP_USE_SSL`                   | Set to `True` if your server uses SSL. Requires `LDAP_SCHEMA` to be `"ldaps"`. Default: `False`.                                                          |
 | `LDAP_USE_TLS`                   | Set to `True` if your server uses TLS. Default: `False`.                                                                                                  |
-| `LDAP_REQUIRE_CERT`              | Set to `True` if your server requires a certificate. Default: `False`.                                                                                    |
-| `LDAP_CERT_PATH`                 | Path to the certificate if `LDAP_REQUIRE_CERT` is `True`.                                                                                                 |
+| `LDAP_REQUIRE_CERT`              | Set to `True` to verify SSL/TLS certificates. Default: `True`.                                                                                            |
+| `LDAP_CERT_PATH`                 | Path to a CA certificate bundle when `LDAP_REQUIRE_CERT` is `True`. Default: `None` (system CA store).                                                    |
 | `LDAP_CUSTOM_OPTIONS`            | `dict` of ldap options you want to set in this format: `{option: value}`. Default: `None`.                                                                |
 | `LDAP_BASE_DN`                   | **Required**: The distinguished name to use as the search base.                                                                                           |
 | `LDAP_OBJECTS_DN`                | The field to use as the objects' distinguished name. Default: `"distinguishedName"`.                                                                      |
 | `LDAP_USER_FIELDS`               | `list` of fields to return when searching for a user's object details. Default: `[]` (all).                                                               |
 | `LDAP_USER_GROUPS_FIELD`         | The field to return when searching for a user's groups. Default: `"memberOf"`.                                                                            |
 | `LDAP_USER_OBJECT_FILTER`        | The filter to use when searching for a user object. Default: `"(&(objectclass=Person)(userPrincipalName=%s))"`                                            |
-| `LDAP_USERS_OBJECT_FILTER`       | The filter to use when searching for users objects. Default: `"objectclass=Person"`                                                                       |
+| `LDAP_USERS_OBJECT_FILTER`       | The filter to use when searching for users objects. Default: `"(objectclass=Person)"`                                                                     |
 | `LDAP_GROUP_FIELDS`              | `list` of fields to return when searching for a group's object details. Default: `[]` (all).                                                              |
-| `LDAP_GROUP_MEMBER_FILTER`       | The group member filter to use when using OpenLDAP. Default: `"*"`.                                                                                       |
-| `LDAP_GROUP_MEMBER_FILTER_FIELD` | The group member filter field to use when using OpenLDAP. Default: `"*"`.                                                                                 |
+| `LDAP_GROUP_MEMBER_FILTER`       | The group member filter to use when using OpenLDAP. Default: `"(&(objectclass=groupOfNames)(member=%s))"`.                                                |
+| `LDAP_GROUP_MEMBER_FILTER_FIELD` | The group member filter field to use when using OpenLDAP. Default: `"cn"`.                                                                                |
 | `LDAP_GROUP_MEMBERS_FIELD`       | The field to return when searching for a group's members. Default: `"member"`.                                                                            |
 | `LDAP_GROUP_OBJECT_FILTER`       | The filter to use when searching for a group object. Default: `"(&(objectclass=Group)(userPrincipalName=%s))"`.                                           |
-| `LDAP_GROUPS_OBJECT_FILTER`      | The filter to use when searching for groups objects. Default: `"objectclass=Group"`.                                                                      |
+| `LDAP_GROUPS_OBJECT_FILTER`      | The filter to use when searching for groups objects. Default: `"(objectclass=Group)"`.                                                                    |
 
 ## Development
 
@@ -146,6 +154,14 @@ Run the test suite with:
 ```shell
 make test
 ```
+
+Integration tests run against a real OpenLDAP server started with Docker Compose:
+
+```shell
+make test-integration
+```
+
+This requires Docker with Compose. The server is bound to `127.0.0.1:1389` and uses a random admin password generated for each run.
 
 See the other available commands with:
 

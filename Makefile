@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help dev build test cover cover-html fmt lint type pre-commit audit
+.PHONY: help dev build test test-integration cover cover-html fmt lint type pre-commit audit check-uv check-docker
 
 help:
 	@echo "make dev"
@@ -9,6 +9,8 @@ help:
 	@echo "	build application"
 	@echo "make test"
 	@echo "	run tests"
+	@echo "make test-integration"
+	@echo "	run integration tests against a real OpenLDAP server"
 	@echo "make cover"
 	@echo "	run tests and coverage"
 	@echo "make cover-html"
@@ -29,6 +31,11 @@ ifeq (, $(shell which uv))
 	$(error "uv not in $(PATH), uv (https://docs.astral.sh/uv/) is required")
 endif
 
+check-docker:
+ifeq (, $(shell which docker))
+	$(error "docker not in $(PATH), Docker (https://docs.docker.com/) is required")
+endif
+
 dev: check-uv
 	uv sync --all-extras --dev
 	uv run pre-commit install
@@ -38,6 +45,15 @@ build:
 
 test:
 	uv run python -m unittest
+
+test-integration: check-docker check-uv
+	@LDAP_TEST_ADMIN_PASSWORD=$$(openssl rand -hex 16); \
+	export LDAP_TEST_ADMIN_PASSWORD; \
+	docker compose up -d --wait; \
+	rc=0; \
+	LDAP_TEST_SERVER=1 uv run python -m unittest tests.test_integration -v || rc=$$?; \
+	docker compose down -v; \
+	exit $$rc
 
 cover:
 	uv run coverage run -m unittest

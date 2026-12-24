@@ -1,0 +1,20 @@
+services:
+  openldap:
+    image: osixia/openldap:1.5.0
+    environment:
+      LDAP_ORGANISATION: Example Org
+      LDAP_DOMAIN: example.org
+      LDAP_ADMIN_PASSWORD: ${LDAP_TEST_ADMIN_PASSWORD:?set LDAP_TEST_ADMIN_PASSWORD}
+    ports:
+      - "127.0.0.1:1389:389"
+    volumes:
+      - ./tests/ldap/bootstrap.ldif:/container/service/slapd/assets/config/bootstrap/ldif/custom/50-bootstrap.ldif:ro
+    command: --copy-service
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - ldapsearch -x -H ldap://localhost -b dc=example,dc=org -D cn=admin,dc=example,dc=org -w "$$LDAP_ADMIN_PASSWORD" -s base '(objectclass=*)' >/dev/null 2>&1
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
